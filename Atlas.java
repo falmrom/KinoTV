@@ -14,7 +14,7 @@ final class Atlas extends Dialog {
  final Runnable cycle=()->change(1);
  Atlas(Home h,int index,boolean idle){
  super(h,android.R.style.Theme_Material_NoActionBar_Fullscreen);this.h=h;this.idle=idle;
- page=index>=0&&index<10?index:2;
+ page=index>=0&&index<10?index:index==10?40:index==11?55:index==12?26:index==13?13:2;if(idle&&page>=10)page=2;
  frame=new FrameLayout(h);setContentView(frame);
  getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
  setOnDismissListener(d->{release();if(h.foreground){h.sky.active=true;h.sky.invalidate();h.arm();}});
@@ -26,11 +26,31 @@ final class Atlas extends Dialog {
  Space globe(int id,int middle,int diameter){
  Space v=new Space(h);v.solo=true;int box=id==5?Math.round(diameter*.495f/.212f):diameter;
  put(v,middle-box/2,227-box/2,box,box);v.show(id);return v;}
- void change(int delta){page=(page+delta+10)%10;draw();}
+ void change(int delta){int count=idle?10:100;page=(page+delta+count)%count;draw();}
+ void extra(){
+  String[] entry=Catalog.objects[page-10];double diameter=Double.parseDouble(entry[3]);
+  text("‹    "+entry[0]+"   ·   "+entry[1]+"    ›",14,25,-1);
+  text(entry[2]+"    /    "+(page+1)+" из 100",57,16,0xff85dfcf);
+  two=globe(2,688,260);
+  float raw=(float)(260*diameter/12756.);
+  final float visible=raw<14?84:raw;
+  View body=new View(h){protected void onDraw(Canvas c){
+   float radius=getWidth()*.48f;
+   Paint p=new Paint(3);p.setShader(new RadialGradient(radius*.67f,radius*.61f,radius*1.35f,0xffd6d4cc,0xff424a58,Shader.TileMode.CLAMP));
+   c.drawCircle(getWidth()/2f,getHeight()/2f,radius,p);
+  }};
+  int box=Math.max(2,Math.round(visible/.96f));put(body,268-box/2,227-box/2,box,box);
+  text(String.format(new Locale("ru"),"Средний диаметр  %s км      •      Земля  12 756 км",entry[3].replace('.',',')),378,19,-1);
+  text(info?String.format(new Locale("ru"),"Вдоль диаметра Земли поместится примерно %,.1f таких тел",12756/diameter):
+   raw<14?String.format(new Locale("ru"),"Схема увеличена в %,.1f раза для видимости",visible/raw):"Схема в общем масштабе с Землёй",420,17,0xff84e8d4);
+  text("← →  По одному     ↑ ↓  По десять     ОК  Сравнение     Назад  Выход",473,15,0xffb7cde5);
+  text("Размеры · NASA / JPL     Земля · Solar System Scope, CC BY 4.0",506,11,0xff8ca4bc);
+ }
  void draw(){
  release();frame.removeAllViews();h.sky.active=false;
  frame.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xff12283f,0xff040916}));
  TextClock clock=new TextClock(h);clock.setFormat24Hour("HH:mm");clock.setFormat12Hour("HH:mm");clock.setTextSize(23);clock.setTextColor(0xffc7e5ff);put(clock,836,18,110,45);
+ if(page>=10){extra();return;}
  text((idle?"":"‹    ")+name[page]+(idle?"":"    ›"),14,29,-1);
  int big=page==5?132:300;
  int max=Math.max(size[page],size[2]);
@@ -49,7 +69,7 @@ final class Atlas extends Dialog {
  }
  text(detail,383,19,0xff84e8d4);
  text(page==2&&!info?"Вдоль экваториального диаметра поместилось бы около 472 000 таких домов.":fact[page],422,17,-1);
- text(idle?"Любая кнопка пульта возвращает на главную":info?"ОК  ·  Скрыть подробности          ←  →  Выбор          Назад  ·  Выход":"←  →  Выбор          ОК  ·  Подробнее          Назад  ·  Выход",477,15,0xffb7cde5);
+ text(idle?"Любая кнопка пульта возвращает на главную":info?"ОК  ·  Скрыть подробности          ←  →  Выбор          Назад  ·  Выход":"← →  Выбор     ↑ ↓  По десять     ОК  Подробнее     Назад  Выход",477,15,0xffb7cde5);
  text(info?"Вращение ускорено. Диаметры планет даны по экватору. Карты · Solar System Scope, CC BY 4.0":"Карты · Solar System Scope   /   CC BY 4.0",508,11,0xff8ca4bc);
  if(idle)frame.postDelayed(cycle,22000);
  }
@@ -57,7 +77,8 @@ final class Atlas extends Dialog {
  int key=e.getKeyCode();
  if(e.getAction()!=KeyEvent.ACTION_DOWN)return true;
  if(idle||key==4){dismiss();return true;}
- if(key==21||key==22)change(key==21?-1:1);
+ if(key==19||key==20)change(key==19?-10:10);
+ else if(key==21||key==22)change(key==21?-1:1);
  else if(key==23||key==66){info=!info;draw();}
  return true;
  }

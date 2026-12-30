@@ -1,4 +1,4 @@
-<manifest android:versionCode="1" android:versionName="0.1.0" xmlns:android="http://schemas.android.com/apk/res/android" package="app.kinotv.sky">
+<manifest android:versionCode="2" android:versionName="0.2.0" xmlns:android="http://schemas.android.com/apk/res/android" package="app.kinotv.sky">
 <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="34"/>
 <uses-permission android:name="android.permission.INTERNET"/>
 <queries><package android:name="com.google.android.youtube.tv"/></queries>

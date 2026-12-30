@@ -249,7 +249,7 @@ public class Home extends Main {
  ImageView pic=new ImageView(this);pic.setBackgroundColor(0xff0c1b2c);pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
  tile.addView(pic,-1,dp(154));
  TextView title=label(a.name,14,-1);title.setSingleLine();title.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.addView(title,-1,dp(24));
- tile.addView(label((a.four?"4K":a.hd?"1080p":"")+(a.hdr?" HDR":"")+"  "+a.size+progress(a),12,0xff83e5cd),-1,dp(20));
+ tile.addView(label((a.four?"4K":a.hd?"1080p":"")+(a.fast?" "+(a.fps==1?"HFR":a.fps+"fps"):a.hdr?" HDR":"")+"  "+a.size+progress(a),12,0xff83e5cd),-1,dp(20));
  tile.setOnClickListener(v->play(a));
  tile.setOnLongClickListener(v->{new android.app.AlertDialog.Builder(this).setTitle(a.name).setItems(new String[]{"Убрать из истории","Удалить из медиатеки","Отмена"},(dlg,opt)->{if(opt<2)askRemove(a,opt==1);}).show();return true;});
  putCell(tile,count++,214);

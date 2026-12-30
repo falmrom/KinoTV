@@ -83,13 +83,13 @@ public class Main extends Activity {
  bar.addView(query,new LinearLayout.LayoutParams(0,dp(46),1));query.setOnEditorActionListener((t,id,e)->{search();return true;});
  button(bar,"Голос",this::speak);button(bar,"Поиск",this::search);button(bar,"Мои фильмы",this::movies);button(bar,"★",()->{later=true;leaveVersions();load(true);});
  button(bar,"Источники",()->new AlertDialog.Builder(this).setTitle("Источники").setMessage(Sources.info()).setPositiveButton("ОК",null).show());
- filter=button(bar,"",()->{mode=(mode+1)%4;if(origin==null)prefs.edit().putInt("mode",mode).apply();render();});
+ filter=button(bar,"",()->{mode=(mode+1)%5;if(origin==null)prefs.edit().putInt("mode",mode).apply();render();});
  status=label("",14,0xffb5c7dc);status.setGravity(16);root.addView(status,-1,dp(40));
  scroll=new ScrollView(this);list=line(true);scroll.addView(list,-1,-2);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
  setContentView(root);getWindow().setSoftInputMode(3);query.requestFocus();load(true);
  }
  public void onResume(){
- super.onResume();if(list==null)return;
+ super.onResume();resumed=true;if(list==null)return;
  for(int k=0;k<list.getChildCount();k++){
  View row=list.getChildAt(k);
  if(!(row instanceof LinearLayout))continue;
@@ -103,7 +103,7 @@ public class Main extends Activity {
  }
  void showSpeed(TextView t,Item a){
  t.setVisibility(a.rate>0?View.VISIBLE:View.GONE);
- if(a.rate>0){t.setTextColor(a.gb<=0?0xff90dafe:a.rate>1.3*a.gb*1073741824./7200?0xff68efb2:a.rate<a.gb*1073741824./7200?0xffff8780:0xffffcf66);t.setText(String.format(new Locale("ru"),"%.1f Мбит/с",a.rate/125000.));}
+ if(a.rate>0){long need=prefs.getLong("need-"+a.hash,StreamPlan.required((long)(a.gb*1073741824.),7200));int signal=StreamPlan.signal(a.rate,need);t.setTextColor(a.gb<=0?0xff90dafe:signal==2?0xff68efb2:signal==0?0xffff8780:0xffffcf66);t.setText(String.format(new Locale("ru"),"%.1f Мбит/с",a.rate/125000.));}
  }
  void speak(){
  try{startActivityForResult(new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,"free_form").putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"ru-RU"),212);}
@@ -123,6 +123,16 @@ public class Main extends Activity {
  if(n==0){prefs.edit().putBoolean(key,!in).apply();load(true);}
  else if(n==1)alternatives(a);else if(n==2)new AlertDialog.Builder(this).setTitle(a.name+"  "+a.year).setMessage(a.title+"\n\n"+prefs.getString("synopsis-"+a.name+"_"+a.year,"Описание пока недоступно")).setPositiveButton("Закрыть",null).show();else play(a.copies.get(n-3));}).show();
  }
+ QuickStart quick;
+ boolean resumed;
+ protected void onPause(){resumed=false;if(quick!=null)quick.cancel();super.onPause();}
+ void fastMenu(Item a){
+ String[] actions=saved.contains(a.hash)?new String[]{"Проверить и запустить","Отмена"}:new String[]{"Проверить и запустить","Сохранить без запуска","Отмена"};
+ new AlertDialog.Builder(this).setTitle("Быстрый старт  ·  до трёх раздач").setItems(actions,(d,i)->{
+ if(i==0&&quick==null&&!adding){quick=new QuickStart(this,a);quick.start();}
+ else if(i==1&&actions.length==3)choose(a,false);
+ }).show();
+ }
  public void onBackPressed(){if(later&&library){movies();return;}if(!library){movies();query.requestFocus();}else super.onBackPressed();}
  public void onDestroy(){monitor.removeCallbacksAndMessages(null);version++;trackers.shutdownNow();io.shutdownNow();super.onDestroy();}
  HttpURLConnection conn(String s)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(s).openConnection();c.setRequestProperty("User-Agent","KinoPult/1.0 AndroidTV");c.setConnectTimeout(5000);c.setReadTimeout(18000);return c;}
@@ -132,7 +142,7 @@ public class Main extends Activity {
  try(BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){StringBuilder s=new StringBuilder();String a;while((a=r.readLine())!=null)s.append(a);return s.toString();}}finally{c.disconnect();}}
  JSONArray rows(String s)throws Exception{return s.isEmpty()||s.equals("null")?new JSONArray():new JSONArray(s);}
  class Item{
- ArrayList<Item> copies=new ArrayList<>();int peers;long rate;boolean exact;String tracker,topic,download;String title,name,hash,magnet,poster,size,year;int seeds,score;double gb;boolean four,hd,fast,hdr;
+ ArrayList<Item> copies=new ArrayList<>();int fps,peers;long rate;boolean exact;String tracker,topic,download;String title,name,hash,magnet,poster,size,year;int seeds,score;double gb;boolean four,hd,fast,hdr;
  Item(JSONObject j,boolean lib){
  tracker=j.optString("Tracker","RuTor");topic=j.optString("Topic","");download=j.optString("Download","");
  title=j.optString(lib?"title":"Title");if(title.isEmpty())title=j.optString("name");
@@ -142,7 +152,7 @@ public class Main extends Activity {
  Matcher m=Pattern.compile("\\b(19\\d\\d|20\\d\\d)\\b").matcher(title);year=m.find()?m.group():"";
  String s=title.toLowerCase(Locale.ROOT);
  four=s.matches(".*\\b(4k|4к|2160p?|2160р)\\b.*");hd=s.contains("1080");
- fast=s.matches(".*\\b(48|50|59[.,]94|60)\\s*(fps|фпс|к/с)|.*\\b(hfr|1080p(50|60)|2160p(50|60))\\b.*")||s.matches(".*\\b(48|50|59[.,]94|60)\\s*(fps|фпс|к/с)\\b.*");
+ fps=StreamPlan.frames(s);fast=fps>0;
  hdr=s.contains("hdr");seeds=j.optInt("Seed");peers=Math.max(0,j.optInt("Peer"));
  refreshRate();
  size=j.optString("Size","");
@@ -158,13 +168,19 @@ public class Main extends Activity {
  }
  double availability(){
  double size=gb>0?gb:12;
- if(rate>0)return 12*rate/1048576.0*8/Math.max(1,size);
+ if(rate>0)return Math.min(60.,10.*rate/StreamPlan.required((long)(size*1073741824.),7200));
+ if(System.currentTimeMillis()-prefs.getLong("rateTime-"+hash,0)<1800000L)return -1;
  return seeds/Math.sqrt(1+peers*.3)/Math.sqrt(Math.max(3,size)/8);
  }
- boolean show(){if(library||mode==3)return true;if(seeds<1)return false;
+ boolean show(){if(library||mode==3)return true;if(seeds<1)return false;if(mode==4)return fast;
  return mode==1?four:mode==2?hd&&!four&&gb<=18:(four&&gb<=35||hd&&!four&&gb<=18);}
  }
 
+ int frameOrder(Item a,Item b){
+ if(a.seeds==0||b.seeds==0)return Integer.compare(b.seeds,a.seeds);
+ int fa=a.fps==1?47:a.fps,fb=b.fps==1?47:b.fps;
+ return Integer.compare(fb,fa);
+ }
  void load(boolean lib){
  String q=query.getText().toString().trim();if(!lib&&q.isEmpty()){query.requestFocus();status.setText("Введите название");return;}
  ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(query.getWindowToken(),0);
@@ -196,19 +212,23 @@ public class Main extends Activity {
  Collections.sort(found,(a,b)->{
  int cur=Boolean.compare(a.hash.equals(target.hash),b.hash.equals(target.hash));
  if(cur!=0)return cur;
+ int priority=frameOrder(a,b);if(priority!=0)return priority;
  int byRate=Double.compare(b.availability(),a.availability());
  return byRate!=0?byRate:Integer.compare(b.score,a.score);
  });
- }else if(!lib)Collections.sort(found,(a,b)->Sources.compare(a.exact,a.seeds,a.score,b.exact,b.seeds,b.score));
+ }else if(!lib)Collections.sort(found,(a,b)->{
+ int f=frameOrder(a,b);
+ if(a.exact==b.exact&&f!=0)return f;
+ return Sources.compare(a.exact,a.seeds,a.score,b.exact,b.seeds,b.score);});
  runOnUiThread(()->{if(gen==version){saved=known;items=found;if(target!=null&&items.stream().noneMatch(a->a.show()&&!a.hash.equals(target.hash)))mode=3;render();if(lib&&!restoreHash.isEmpty()){for(int z=0;z<list.getChildCount();z++)if(restoreHash.equals(list.getChildAt(z).getTag()))list.getChildAt(z).requestFocus();restoreHash="";}if(!lib&&list.getChildCount()>0)list.getChildAt(0).requestFocus();}});
  }catch(Exception e){android.util.Log.w("KinoTV","load",e);runOnUiThread(()->{if(gen==version){items.clear();status.setText("Нет ответа. Откройте TorrServe и повторите поиск.");}});}});
  }
  void render(){
- String[] modes={"Детали","Только 4K","1080p","Все версии"};
+ String[] modes={"Детали","Только 4K","1080p","Все версии","48–60 FPS"};
  filter.setText(modes[mode]+"  ›");list.removeAllViews();scroll.scrollTo(0,0);
  int count=0;for(Item a:items)if(a.show())count++;
  status.setText(library?(later?"★ На потом":"Мои фильмы")+"  ·  "+count+"    /    ОК — смотреть    ·    → Версии    ·    Удержать ОК — копии и ★":count==0?"Нет подходящих раздач. Попробуйте «Все версии» или измените запрос.":"Найдено    "+count+" из "+items.size()+"    /    "+(mode==0?"4K до 35 ГБ  ·  1080p до 18 ГБ":modes[mode])+"    /    ▲ раздающие   ·   ОК — смотреть   ·   удержать — сохранить");
- if(origin!=null&&count>0)status.setText("Версии  ·  "+count+"     /     По доступности     ▲ раздают   ·   Мбит/с — последний замер     /     ОК — смотреть    ·    Назад — мои фильмы");
+ if(origin!=null&&count>0)status.setText("Версии  ·  "+count+"     /     Сначала 60 FPS   ·   ▲ раздают    /    ОК — смотреть    ·    Удержать ОК — быстрый старт");
  append(0,version);
  }
  void append(int start,int gen){
@@ -219,12 +239,12 @@ public class Main extends Activity {
  if(key!=KeyEvent.KEYCODE_DPAD_RIGHT||origin!=null)return false;
  if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)alternatives(a);
  return true;});
- row.setOnClickListener(v->{selectedRow=v;choose(a,true);});if(library)row.setOnLongClickListener(v->{card(a);return true;});else if(!saved.contains(a.hash))row.setOnLongClickListener(v->{choose(a,false);return true;});
+ row.setOnClickListener(v->{selectedRow=v;choose(a,true);});if(library)row.setOnLongClickListener(v->{card(a);return true;});else if(origin!=null)row.setOnLongClickListener(v->{fastMenu(a);return true;});else if(!saved.contains(a.hash))row.setOnLongClickListener(v->{choose(a,false);return true;});
  ImageView pic=new ImageView(this);pic.setScaleType(ImageView.ScaleType.CENTER_CROP);pic.setBackgroundColor(0xff24374d);row.addView(pic,dp(62),dp(90));
  LinearLayout text=line(true);text.setPadding(dp(16),0,dp(10),0);row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
  TextView title=label((prefs.getBoolean("later-"+group(a),false)?"★ ":"")+a.name+"  "+a.year+progress(a)+(a.copies.size()>1?"   ×"+a.copies.size():""),18,-1);title.setSingleLine();text.addView(title);
  TextView sub=label(a.title,13,0xffbecfe2);sub.setMaxLines(2);text.addView(sub);
- text.addView(label((a.four?"4K   ":a.hd?"1080p   ":"")+(a.hdr?"HDR   ":"")+(a.fast?"HFR   ":"")+a.size+(library?"":"   ·   "+a.tracker)+(a.gb>35?"   ·   большой файл":"")+(!library&&saved.contains(a.hash)?"   ✓ в медиатеке":""),14,0xff65f1c1));
+ text.addView(label((a.four?"4K   ":a.hd?"1080p   ":"")+(a.hdr?"HDR   ":"")+(a.fast?StreamPlan.badge(a.fps)+"   ":"")+a.size+(library?"":"   ·   "+a.tracker)+(a.gb>35?"   ·   большой файл":"")+(!library&&saved.contains(a.hash)?"   ✓ в медиатеке":""),14,0xff65f1c1));
  LinearLayout side=line(true);side.setGravity(Gravity.RIGHT);row.addView(side);
  if(!library)side.addView(label("▲ "+a.seeds,17,-1));
  if(origin==null)side.addView(label("Версии  →",15,0xff8ce5dc));
@@ -243,7 +263,7 @@ public class Main extends Activity {
  io.execute(()->{try{
  JSONObject j=new JSONObject().put("action","add").put("link",a.topic.isEmpty()?a.magnet:Sources.link(a.topic,a.download)).put("save_to_db",true).put("title",a.title).put("category","movie").put("poster",a.poster);
  JSONObject result=new JSONObject(request(base+"/torrents",j));if(a.hash.isEmpty())a.hash=result.optString("hash");if(!a.hash.matches("[a-fA-F0-9]{40}")||!a.hash.equalsIgnoreCase(result.optString("hash")))throw new IOException();
- runOnUiThread(()->{adding=false;if(version!=actionVersion)return;saved.add(a.hash);if(!a.topic.isEmpty())prefs.edit().putString("topic-"+a.topic,a.hash).apply();status.setText("Сохранено в «Мои фильмы»");if(watch){if(selectedRow!=null)selectedRow.setTag(a.hash);play(a);}else movies();});
+ runOnUiThread(()->{adding=false;if(version!=actionVersion)return;saved.add(a.hash);if(!a.topic.isEmpty())prefs.edit().putString("topic-"+a.topic,a.hash).apply();status.setText("Сохранено в «Мои фильмы»");if(watch&&resumed){if(selectedRow!=null)selectedRow.setTag(a.hash);play(a);}else movies();});
  }catch(Exception e){runOnUiThread(()->{adding=false;if(actionVersion==version)status.setText("Раздача недоступна или требует входа. Выберите другую.");});}});}
  void play(Item a){
  prefs.edit().putString("watchHash",a.hash).putString("watchTitle",a.title).putLong("last-"+a.hash,System.currentTimeMillis()).apply();

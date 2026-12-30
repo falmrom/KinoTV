@@ -64,7 +64,7 @@ public class Space extends View {
  if(image!=null){
  if(motion!=null&&c.isHardwareAccelerated()){
  float seconds=(android.os.SystemClock.uptimeMillis()-epoch)*.001f;
- float period=new float[]{155,185,85,87,54,57,72,69,0,145}[which];
+ float period=new float[]{155,185,85,87,54,57,72,69,110,145}[which];
  motion.setFloatUniform("t",(seconds/period)%1f);
  float radius=solo?h*(which==5?.212f:.495f):h*(which==5?.211f:.317f);
  float pad=which==5?2.33f:1.002f;
@@ -73,7 +73,7 @@ public class Space extends View {
  c.translate(-image.getWidth()*.5f,-image.getHeight()*.5f);
  float cx=image.getWidth()*.5f,cy=image.getHeight()*.5f,extent=image.getHeight()*pad;
  c.drawRect(cx-extent,cy-extent,cx+extent,cy+extent,surface);c.restore();
- if(active&&getWindowVisibility()==VISIBLE)postInvalidateDelayed(solo?88:66);
+ if(active&&getWindowVisibility()==VISIBLE)postInvalidateOnAnimation();
  }else{
  float ratio=solo?Math.min(w/image.getWidth(),h/image.getHeight()):Math.min(w*.443f/image.getWidth(),h*.625f/image.getHeight());
  float a=image.getWidth()*ratio/2,b=image.getHeight()*ratio/2;
