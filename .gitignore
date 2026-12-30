@@ -1,0 +1,17 @@
+out/
+*.jks
+*.keystore
+*.p12
+*.idsig
+*.txt.key
+sign.txt
+*.env
+local.properties
+*.apk
+!dist/KinoTV.apk
+*.json
+*.dat
+*.log
+*.png
+assets/house*
+
